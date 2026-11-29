@@ -101,6 +101,10 @@ export const accountApi = {
       method: "POST", body: { email, password, client: "app", ...(mode === "signup" ? { accept_privacy: true } : {}) },
     }),
   signOut: () => call("/api/auth/logout", { method: "POST", body: {} }),
+  /** Law 09-08 right of access: everything the server keeps about the account. */
+  exportData: () => call<unknown>("/api/auth/export"),
+  /** Law 09-08 right of deletion; the password is asked again. */
+  deleteAccount: (password: string) => call("/api/auth/delete-account", { method: "POST", body: { password } }),
   settings: () => call<Partial<Settings>>("/api/auth/settings"),
   saveSettings: (settings: Settings) => call("/api/auth/settings", { method: "PUT", body: settings }),
   conversations: () => call<StoredConversation[]>("/api/conversations"),

@@ -1,11 +1,11 @@
 import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
 import { type ReactNode, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useTheme } from "@/hooks/use-theme";
-import { ApiError, models as fetchModels, type Provider, providers as fetchProviders } from "@/lib/api";
+import { accountApi, ApiError, models as fetchModels, type Provider, providers as fetchProviders } from "@/lib/api";
 import { useApp } from "@/lib/app-state";
 import { WEB_URL } from "@/lib/config";
 import { LANG, t } from "@/lib/i18n";
@@ -78,13 +78,39 @@ export default function SettingsScreen() {
 
 function AccountCard() {
   const colors = useTheme();
-  const { user, signupAllowed, signIn, signOut } = useApp();
+  const { user, signupAllowed, signIn, signOut, deleteAccount } = useApp();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  // Law 09-08 right of access: the JSON goes to the share sheet (save to Files, send by mail…).
+  const download = async () => {
+    setError(null);
+    try {
+      await Share.share({ title: "qanoun-my-data.json", message: JSON.stringify(await accountApi.exportData(), null, 2) });
+    } catch {
+      setError(t.offline);
+    }
+  };
+
+  const confirmDelete = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteAccount(confirmPassword);
+      setDeleting(false);
+      setConfirmPassword("");
+    } catch (e) {
+      setError(e instanceof ApiError && e.status === 401 ? t.wrongPassword : t.offline);
+    } finally {
+      setBusy(false);
+    }
+  };
   const blocked = busy || !email || password.length < 8 || (mode === "signup" && !consent);
 
   const submit = async () => {
@@ -111,6 +137,31 @@ function AccountCard() {
         <Pressable onPress={signOut} accessibilityRole="button">
           <Text style={{ color: colors.danger }}>{t.signOut}</Text>
         </Pressable>
+        <Text style={{ color: colors.text, fontWeight: "600", marginTop: 8 }}>{t.myData}</Text>
+        <Pressable onPress={download} accessibilityRole="button">
+          <Text style={{ color: colors.accent }}>{t.download}</Text>
+        </Pressable>
+        {deleting ? (
+          <View style={{ gap: 8 }}>
+            <Text style={{ color: colors.text, lineHeight: 20 }}>{t.deleteAccountConfirm}</Text>
+            <Field value={confirmPassword} onChange={setConfirmPassword} placeholder={t.password} secure autoComplete="current-password" />
+            <View style={{ flexDirection: "row", gap: 16, alignItems: "center" }}>
+              <Pressable onPress={confirmDelete} disabled={busy || !confirmPassword} accessibilityRole="button"
+                style={[styles.primary, { backgroundColor: colors.danger, opacity: busy || !confirmPassword ? 0.5 : 1 }]}>
+                {busy ? <ActivityIndicator color={colors.onAccent} />
+                  : <Text style={{ color: colors.onAccent, fontWeight: "600" }}>{t.deleteAction}</Text>}
+              </Pressable>
+              <Pressable onPress={() => { setDeleting(false); setConfirmPassword(""); setError(null); }} accessibilityRole="button">
+                <Text style={{ color: colors.textSecondary }}>{t.cancel}</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <Pressable onPress={() => setDeleting(true)} accessibilityRole="button">
+            <Text style={{ color: colors.danger }}>{t.deleteAccount}</Text>
+          </Pressable>
+        )}
+        {error && <Text style={{ color: colors.danger }}>{error}</Text>}
       </Card>
     );
   }
