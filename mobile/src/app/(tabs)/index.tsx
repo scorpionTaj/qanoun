@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text,
+  ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text,
   TextInput, View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -36,6 +36,8 @@ function Chat({ initial, onNew }: { initial: Conversation; onNew: () => void }) 
   const current = useRef<Conversation>(initial);
   const [question, setQuestion] = useState("");
   const abort = useRef<AbortController | null>(null);
+  // Set synchronously: two submits in one frame (Enter can fire twice) would both see `busy` false.
+  const sending = useRef(false);
   const scroll = useRef<ScrollViewInstance>(null);
   const messages = conversation.messages;
   const busy = messages.at(-1)?.streaming ?? false;
@@ -54,7 +56,8 @@ function Chat({ initial, onNew }: { initial: Conversation; onNew: () => void }) 
 
   const send = async (text: string) => {
     const q = text.trim();
-    if (!q || busy) return;
+    if (!q || busy || sending.current) return;
+    sending.current = true;
     const history: Turn[] = messages.filter((m) => !m.error && m.text).map(({ role, text }) => ({ role, text }));
     const c = current.current;
     setConv({ ...c, messages: [...c.messages, { role: "user", text: q }, { role: "assistant", text: "", streaming: true }] });
@@ -74,6 +77,7 @@ function Chat({ initial, onNew }: { initial: Conversation; onNew: () => void }) 
     } catch {
       updateLast((m) => (abort.current?.signal.aborted ? {} : { text: t.failed, error: true }));
     } finally {
+      sending.current = false;
       updateLast({ streaming: false, stage: undefined });
       const done = { ...current.current, title: titleFor(current.current.messages), updatedAt: Date.now() };
       setConv(done);
@@ -86,7 +90,8 @@ function Chat({ initial, onNew }: { initial: Conversation; onNew: () => void }) 
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={["top"]}>
-      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      {/* Both platforms: Android apps are edge-to-edge, so the window no longer resizes for the keyboard. */}
+      <KeyboardAvoidingView style={styles.screen} behavior="padding">
         <View style={styles.header}>
           <Text style={[styles.brand, { color: colors.text }]}>قانون · Qanoun</Text>
           <View style={styles.headerActions}>
@@ -129,6 +134,9 @@ function Chat({ initial, onNew }: { initial: Conversation; onNew: () => void }) 
             style={[styles.input, { color: colors.text, backgroundColor: colors.backgroundElement }]}
             multiline
             maxLength={1000}
+            submitBehavior="submit"
+            returnKeyType="send"
+            onSubmitEditing={() => send(question)}
           />
           <Pressable
             onPress={() => (busy ? abort.current?.abort() : send(question))}

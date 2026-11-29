@@ -19,6 +19,7 @@ interface AppState {
   signupAllowed: boolean;
   signIn: (mode: "login" | "signup", email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
   conversations: Conversation[];
   saveConversation: (c: Conversation) => void;
   deleteConversation: (id: string) => void;
@@ -106,6 +107,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  // The server deletes the account and everything synced with it; this device keeps its own copy.
+  const deleteAccount = useCallback(async (password: string) => {
+    await accountApi.deleteAccount(password);
+    setSession(null);
+    setUser(null);
+  }, []);
+
   const saveConversation = useCallback(
     (c: Conversation) => {
       const kept = storable(c);
@@ -132,8 +140,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ settings, updateSettings, user, signupAllowed, signIn, signOut, conversations, saveConversation, deleteConversation }),
-    [settings, updateSettings, user, signupAllowed, signIn, signOut, conversations, saveConversation, deleteConversation],
+    () => ({ settings, updateSettings, user, signupAllowed, signIn, signOut, deleteAccount, conversations, saveConversation, deleteConversation }),
+    [settings, updateSettings, user, signupAllowed, signIn, signOut, deleteAccount, conversations, saveConversation, deleteConversation],
   );
   return <Context value={value}>{children}</Context>;
 }
