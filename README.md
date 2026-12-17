@@ -434,8 +434,9 @@ What the operator of a public server still has to do:
 
 - **Only what the portal publishes as text.** Laws missing from
   [adala.justice.gov.ma](https://adala.justice.gov.ma) as a law text are missing here, and
-  questions about them get «not found» rather than a guess. The weekly portal watcher
-  (`.github/workflows/watch-portal.yml`) proposes updated uploads of the catalog's laws.
+  questions about them get «not found» rather than a guess. To look for updated uploads of
+  the catalog's laws, run `scripts/watch_portal.py` from a machine in Morocco: the portal
+  doesn't answer GitHub's servers, so it can't run as a scheduled workflow.
 - **Homonyms** (كفالة = guarantee in the D.O.C. vs. child kafala) can pull the wrong articles
   unless the question is scoped to a domain or law.
 - **Amendments are what the footnotes say**, not past wording: the portal publishes only the
