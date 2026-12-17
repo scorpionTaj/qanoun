@@ -14,7 +14,8 @@ It also reads the portal's «latest releases» and lists new texts that cite a l
 (an implementing decree, an amending law), for a person to decide on.
 
 Without --dry-run it rewrites `source_url` and `sha256` of the updated entries in
-data/catalog/laws.yaml; the weekly workflow then opens a pull request with the report. It never
+data/catalog/laws.yaml, for you to review and commit (run it from Morocco: the portal doesn't
+answer GitHub's servers, which is why there is no scheduled workflow). It never
 ingests: after merging, `make ingest` (or `ingest-all --slugs`) fetches and verifies the files.
 """
 
